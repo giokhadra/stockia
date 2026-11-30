@@ -1,0 +1,44 @@
+@model Stockia.Web.Domain.SalesInvoice
+@using Stockia.Web.Domain
+@{ ViewData["Title"] = "Sales invoice " + Model.Number; }
+<div class="page">
+    <h1>Sales invoice @Model.Number</h1>
+    <p>Customer: @Model.Partner?.Name &middot; Date: @Model.Date.ToString("yyyy-MM-dd") &middot; Due: @Model.DueDate.ToString("yyyy-MM-dd") &middot; Currency: @Model.Currency</p>
+    @if (!string.IsNullOrEmpty(Model.Description)) { <p>@Model.Description</p> }
+    @if (Model.Warehouse is not null) { <p id="leaves-from">Stock items leave from: @Model.Warehouse.Name</p> }
+
+    <p id="status">Status:
+        @if (Model.Status == InvoiceStatuses.PendingApproval)
+        {
+            <strong>Waiting for approval</strong><text> (stock is short: a chief accountant or an administrator must approve it before it is posted)</text>
+        }
+        else
+        {
+            <strong>@Model.Status</strong>
+        }
+    </p>
+
+    <table class="data-table">
+        <thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Net</th><th>VAT %</th><th>VAT</th><th>Line total</th></tr></thead>
+        <tbody>
+        @foreach (var l in Model.Lines)
+        {
+            <tr>
+                <td>@l.Description</td>
+                <td>@l.Quantity.ToString("N2")</td>
+                <td>@l.UnitPrice.ToString("N2")</td>
+                <td>@l.Net.ToString("N2")</td>
+                <td>@l.VatRate.ToString("0.##")</td>
+                <td>@l.Vat.ToString("N2")</td>
+                <td>@l.Total.ToString("N2")</td>
+            </tr>
+        }
+        </tbody>
+        <tfoot>
+            <tr><td colspan="3"></td><td>@Model.Subtotal.ToString("N2")</td><td></td><td>@Model.VatTotal.ToString("N2")</td><td><strong>@Model.Total.ToString("N2")</strong></td></tr>
+        </tfoot>
+    </table>
+    @if (Model.BaseTotal != Model.Total) { <p>In the company currency: @Model.BaseTotal.ToString("N2")</p> }
+    <p><a asp-action="Index">Back to sales invoices</a>
+       @if (Model.Status == InvoiceStatuses.Posted) { <text> | </text><a asp-controller="Receipts" asp-action="New" asp-route-customerId="@Model.PartnerId">Record a receipt</a> }</p>
+</div>
