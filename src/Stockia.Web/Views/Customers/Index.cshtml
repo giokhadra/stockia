@@ -1,0 +1,38 @@
+@model Stockia.Web.Controllers.CustomersPageViewModel
+@{ ViewData["Title"] = "Customers"; }
+<div class="page">
+    <h1>Customers</h1>
+    <p><a asp-controller="Home" asp-action="Index">Home</a> | <a asp-controller="SalesInvoices" asp-action="Index">Sales invoices</a> | <a asp-controller="Receipts" asp-action="Index">Customer receipts</a></p>
+
+    <form class="card-form" asp-action="Create" method="post">
+        @if (Model.Error is not null) { <p class="error-text">@Model.Error</p> }
+        <label>Name <input asp-for="Name" /></label>
+        <label>Tax number (optional) <input asp-for="TaxNumber" /></label>
+        <label>Phone (optional) <input asp-for="Phone" /></label>
+        <div class="form-actions"><button type="submit">Add customer</button></div>
+    </form>
+
+    @if (Model.Customers.Count == 0)
+    {
+        <p class="empty-text">No customers yet.</p>
+    }
+    else
+    {
+        <table class="data-table">
+            <thead><tr><th>Name</th><th>Tax number</th><th>Phone</th><th>Balance (owes us)</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var c in Model.Customers)
+            {
+                <tr>
+                    <td>@c.Name</td>
+                    <td>@c.TaxNumber</td>
+                    <td>@c.Phone</td>
+                    <td>@c.Balance.ToString("N2")</td>
+                    <td><a asp-controller="SalesInvoices" asp-action="New" asp-route-customerId="@c.Id">New invoice</a>
+                        @if (c.Balance > 0) { <text> | </text><a asp-controller="Receipts" asp-action="New" asp-route-customerId="@c.Id">Record a receipt</a> }</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>
