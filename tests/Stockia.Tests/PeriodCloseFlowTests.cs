@@ -66,10 +66,10 @@ public class PeriodCloseFlowTests : IClassFixture<StockiaFactory>
     }
 
     private Task<HttpResponseMessage> CloseAsync(HttpClient client, int month) =>
-        TestClient.PostFormAsync(client, "/Journal/New", $"/Company/Close/{PeriodId(month)}", new Dictionary<string, string>());
+        TestClient.PostFormAsync(client, "/Accounts", $"/Company/Close/{PeriodId(month)}", new Dictionary<string, string>());
 
     private Task<HttpResponseMessage> ReopenAsync(HttpClient client, int month, string reason) =>
-        TestClient.PostFormAsync(client, "/Journal/New", $"/Company/Reopen/{PeriodId(month)}",
+        TestClient.PostFormAsync(client, "/Accounts", $"/Company/Reopen/{PeriodId(month)}",
             new Dictionary<string, string> { ["reason"] = reason });
 
     private Task<HttpResponseMessage> PostEntryAsync(HttpClient client, string date, string reference) =>
@@ -185,7 +185,7 @@ public class PeriodCloseFlowTests : IClassFixture<StockiaFactory>
         var chief = await LoginAsync("chief");
         var periodOfB = PeriodId(8, _data.CompanyBId);
 
-        var close = await TestClient.PostFormAsync(chief, "/Journal/New", $"/Company/Close/{periodOfB}",
+        var close = await TestClient.PostFormAsync(chief, "/Accounts", $"/Company/Close/{periodOfB}",
             new Dictionary<string, string>());
 
         Assert.Equal(HttpStatusCode.NotFound, close.StatusCode);
