@@ -46,21 +46,25 @@ public class PurchaseInvoicesController : Controller
     private readonly ItemService _items;
     private readonly WarehouseService _warehouses;
     private readonly TimeProvider _clock;
+    private readonly PaymentService _payments;
 
     public PurchaseInvoicesController(PurchaseInvoiceService purchases, ItemService items, WarehouseService warehouses,
-        TimeProvider clock)
+        TimeProvider clock, PaymentService payments)
     {
         _purchases = purchases;
         _items = items;
         _warehouses = warehouses;
         _clock = clock;
+        _payments = payments;
     }
 
     [HttpGet]
     public async Task<IActionResult> Index()
     {
         if (User.GetCompanyId() is not int companyId) return Forbid();
-        return View(await _purchases.ListAsync(companyId));
+        var invoices = await _purchases.ListAsync(companyId);
+        ViewData["Due"] = await _payments.AmountsDueAsync(companyId, invoices);   // SR-8: what is still due on each
+        return View(invoices);
     }
 
     [HttpGet]
@@ -68,7 +72,9 @@ public class PurchaseInvoicesController : Controller
     {
         if (User.GetCompanyId() is not int companyId) return Forbid();
         var invoice = await _purchases.FindAsync(companyId, id);
-        return invoice is null ? NotFound() : View(invoice);
+        if (invoice is null) return NotFound();
+        ViewData["Due"] = await _payments.AmountDueAsync(companyId, id);          // SR-8: paid so far and amount due
+        return View(invoice);
     }
 
     [HttpGet]
