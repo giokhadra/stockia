@@ -4,6 +4,16 @@ using Stockia.Web.Domain;
 
 namespace Stockia.Web.Services;
 public record StockShortage(int ItemId, string Item, decimal Wanted, decimal Available);
+
+/// <summary>Item 18, SR-16 / UC-11: what one warehouse holds of one stock item. Quantity is what came in minus what
+/// went out; Value is the sum of the movements in the base currency (each sale leaves at the weighted average cost,
+/// SR-15), so it is exact to the cent. AverageCost is Value / Quantity, rounded for display only.</summary>
+public record StockLevel(int WarehouseId, string Warehouse, int ItemId, string ItemCode, string Item, string Unit,
+    decimal Quantity, decimal Value)
+{
+    public decimal AverageCost => Quantity > 0 ? Money.Round(Value / Quantity) : 0m;
+}
+
 /// <summary>SR-14 / UC-3: stock of one company. Every method takes the companyId of the signed-in user (SR-33).</summary>
 public class StockService
 {
@@ -73,6 +83,39 @@ public class StockService
             onHand[line.ItemId] = (left.Quantity - line.Quantity, left.Value - value);
         }
     }
+    /// <summary>Item 18, SR-16 / UC-11: the quantity and value of each stock item per warehouse of the company, or of one
+    /// of its warehouses, ordered by warehouse then item code. It is read from the movements at every call, so a purchase
+    /// or a sale shows as soon as it is saved. An item a warehouse no longer holds (nothing left, no value) is not listed.</summary>
+    public async Task<List<StockLevel>> LevelsAsync(int companyId, int? warehouseId = null)
+    {
+        var sums = await _db.StockMovements.AsNoTracking()
+            .Where(m => m.CompanyId == companyId && (warehouseId == null || m.WarehouseId == warehouseId))
+            .GroupBy(m => new { m.ItemId, m.WarehouseId })
+            .Select(g => new { g.Key.ItemId, g.Key.WarehouseId, Quantity = g.Sum(m => m.Quantity), Value = g.Sum(m => m.Value) })
+            .ToListAsync();
+
+        // only this company's stock items and warehouses (SR-33); a service never holds stock
+        var items = await _db.Items.AsNoTracking().Where(i => i.CompanyId == companyId && i.IsStock)
+            .ToDictionaryAsync(i => i.Id);
+        var warehouses = await _db.Warehouses.AsNoTracking().Where(w => w.CompanyId == companyId)
+            .ToDictionaryAsync(w => w.Id);
+
+        return sums
+            .Where(x => x.Quantity != 0m || x.Value != 0m)
+            .Where(x => items.ContainsKey(x.ItemId) && warehouses.ContainsKey(x.WarehouseId))
+            .Select(x =>
+            {
+                var item = items[x.ItemId];
+                return new StockLevel(x.WarehouseId, warehouses[x.WarehouseId].Name, item.Id, item.Code, item.Name,
+                    item.Unit, x.Quantity, x.Value);
+            })
+            .OrderBy(l => l.Warehouse).ThenBy(l => l.WarehouseId).ThenBy(l => l.ItemCode)
+            .ToList();
+    }
+
+    /// <summary>SR-39 (d6): the value of some stock lines, added line by line to the cent.</summary>
+    public static decimal TotalValue(IEnumerable<StockLevel> levels) => Money.Total(levels.Select(l => l.Value));
+
     /// <summary>Quantity of an item, in one warehouse or in all of them.</summary>
     public Task<decimal> QuantityAsync(int companyId, int itemId, int? warehouseId = null) =>
         Of(companyId, itemId, warehouseId).SumAsync(m => m.Quantity);
