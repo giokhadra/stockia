@@ -2,8 +2,22 @@
 @model Stockia.Web.Controllers.CompanyPeriodsViewModel
 @{ ViewData["Title"] = "Fiscal periods"; }
 <div class="page">
+    <p>
+        <a asp-controller="Home" asp-action="Index">Home</a> |
+        <a asp-controller="Audit" asp-action="Index">Audit log</a>
+    </p>
     <h1>@Model.Company.Name: fiscal periods</h1>
     <p>Base currency: @Model.Company.BaseCurrency</p>
+    @if (Model.CanChange)
+    {
+        <p class="empty-text">Nothing dated in a closed period can be posted: manual entries, invoices, receipts and
+            reversals are all refused. Reopening a period needs a reason, which is kept in the audit log.</p>
+    }
+
+    @if (Model.Error is not null)
+    {
+        <p class="error-text" id="period-error">@Model.Error</p>
+    }
 
     @if (Model.Periods.Count == 0)
     {
@@ -12,7 +26,9 @@
     else
     {
         <table class="data-table" id="periods">
-            <thead><tr><th>Month</th><th>From</th><th>To</th><th>Status</th></tr></thead>
+            <thead>
+                <tr><th>Month</th><th>From</th><th>To</th><th>Status</th>@if (Model.CanChange) { <th>Action</th> }</tr>
+            </thead>
             <tbody>
             @foreach (var p in Model.Periods)
             {
@@ -20,7 +36,28 @@
                     <td>@p.StartDate.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</td>
                     <td>@p.StartDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)</td>
                     <td>@p.EndDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)</td>
-                    <td>@p.Status</td>
+                    <td class="status-@p.Status.ToLowerInvariant()">@p.Status</td>
+                    @if (Model.CanChange)
+                    {
+                        <td>
+                            @if (p.IsClosed)
+                            {
+                                <form method="post" asp-action="Reopen" asp-route-id="@p.Id" class="inline-form">
+                                    <input type="text" name="reason" maxlength="@Stockia.Web.Services.CompanyService.ReasonMaxLength"
+                                           placeholder="Reason for reopening" required
+                                           value="@(Model.ErrorPeriodId == p.Id ? Model.Reason : null)" />
+                                    <button type="submit">Reopen</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form method="post" asp-action="Close" asp-route-id="@p.Id" class="inline-form"
+                                      onsubmit="return confirm('Close @p.Label? Nothing dated in it can be posted until it is reopened.');">
+                                    <button type="submit">Close</button>
+                                </form>
+                            }
+                        </td>
+                    }
                 </tr>
             }
             </tbody>
