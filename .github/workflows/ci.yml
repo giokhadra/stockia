@@ -44,4 +44,14 @@ jobs:
       - name: Test
         env:
           STOCKIA_TEST_CONNECTION: Server=localhost,1433;Database=StockiaDb;User Id=sa;Password=Ci_Passw0rd!2026;TrustServerCertificate=True
+          STOCKIA_LOAD_REPORT: ${{ github.workspace }}/load-test-SR-32.md
         run: dotnet test --no-build -c Release
+
+      # SR-32 (item 25): the load test's figures, in the log and in the run summary, for the test report
+      - name: Load test result (SR-32)
+        if: always()
+        run: |
+          if [ -f load-test-SR-32.md ]; then
+            cat load-test-SR-32.md
+            cat load-test-SR-32.md >> "$GITHUB_STEP_SUMMARY"
+          fi
