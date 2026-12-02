@@ -105,6 +105,10 @@ public class PostingService
         if (await _posted.FindEntryIdAsync(companyId, document.Type, document.Id) is int existing)
             return PostResult.Fail(new[] { AlreadyPosted(document, existing) });
 
+        // SR-5: a document dated in a closed period gets no entry (checked first, so this is the reason shown)
+        if (await _journal.ClosedPeriodOnAsync(companyId, document.Date) is FiscalPeriod closed)
+            return PostResult.Fail(new[] { closed.ClosedMessage(document.Date) });
+
         // The company's own accounts, found by code (active or not: an inactive one is refused by the journal checks).
         var wanted = rule.Build(document);
         var byCode = (await _journal.ListAccountsAsync(companyId))
