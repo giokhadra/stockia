@@ -32,6 +32,12 @@ public class CustomerReceipt : Settlement
 {
 }
 
+/// <summary>Item 19, SR-8 / UC-4: money paid to a supplier, allocated to their open purchase invoices. Saving it posts
+/// Dr Accounts payable, Cr Cash or Bank (SR-4) and lowers what the company owes the supplier.</summary>
+public class SupplierPayment : Settlement
+{
+}
+
 /// <summary>The part of a settlement that pays one invoice. Amount is in the invoice currency; BaseAmount is the share
 /// of the invoice's base total it settles (the invoice's own rate, so a fully paid invoice is settled exactly).</summary>
 public class SettlementAllocation

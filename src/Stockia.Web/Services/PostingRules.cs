@@ -78,3 +78,19 @@ public class ReceiptRule : IPostingRule
         return lines;
     }
 }
+
+/// <summary>Item 19, SR-8 / SR-4: a supplier payment. Dr Payable, Cr Cash or Bank (where the money went out), for the
+/// base amount it settles. Each document line is one invoice settled.</summary>
+public class PaymentRule : IPostingRule
+{
+    public string DocumentType => DocumentTypes.Payment;
+
+    public IReadOnlyList<PostingLine> Build(PostableDocument document)
+    {
+        var total = InvoiceMath.Net(document.Lines);
+        var lines = new List<PostingLine>();
+        InvoiceMath.Debit(lines, PostingAccount.Payable, total);
+        InvoiceMath.Credit(lines, document.CashAccount ?? PostingAccount.Bank, total);
+        return lines;
+    }
+}
