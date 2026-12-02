@@ -80,3 +80,8 @@ button:hover, button:focus-visible { background: var(--charcoal); color: var(--g
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
 .facts dt { color: var(--gold); }
 .facts dd { margin: 0; }
+
+/* SR-5: close and reopen buttons on the fiscal periods page */
+.inline-form { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
+.inline-form input[type="text"] { width: 220px; }
+.status-closed { font-weight: 600; color: #a33; }

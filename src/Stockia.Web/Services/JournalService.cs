@@ -37,6 +37,10 @@ public interface IJournalRepository
     Task AddAsync(JournalEntry entry);
     Task<JournalEntry?> FindEntryAsync(int companyId, int entryId);
     Task<List<JournalEntry>> EntriesTouchingAccountAsync(int companyId, int accountId);
+
+    /// <summary>SR-5: the closed period that contains the date, or null. A repository that knows no periods
+    /// (a test double) treats every date as open.</summary>
+    Task<FiscalPeriod?> FindClosedPeriodAsync(int companyId, DateTime date) => Task.FromResult<FiscalPeriod?>(null);
 }
 
 public class EfJournalRepository : IJournalRepository
@@ -66,6 +70,9 @@ public class EfJournalRepository : IJournalRepository
             .Include(e => e.Lines)
             .Where(e => e.CompanyId == companyId && e.Lines.Any(l => l.AccountId == accountId))
             .ToListAsync();
+
+    public Task<FiscalPeriod?> FindClosedPeriodAsync(int companyId, DateTime date) =>
+        _db.ClosedPeriodOnAsync(companyId, date);
 }
 
 public class JournalService
@@ -89,6 +96,10 @@ public class JournalService
 
     public Task<JournalEntry?> GetEntryAsync(int companyId, int entryId) => _repo.FindEntryAsync(companyId, entryId);
 
+    /// <summary>SR-5: the closed period that contains the date, or null when posting on that date is allowed.</summary>
+    public Task<FiscalPeriod?> ClosedPeriodOnAsync(int companyId, DateTime date) =>
+        _repo.FindClosedPeriodAsync(companyId, date);
+
     /// <summary>The ledger of one account, or null when the account does not exist in this company.</summary>
     public async Task<AccountLedger?> GetLedgerAsync(int companyId, int accountId)
     {
@@ -109,6 +120,9 @@ public class JournalService
         var description = input.Description?.Trim() ?? "";
 
         if (input.Date == default) errors.Add("Date is required.");
+        // SR-5: nobody posts into a month that is already closed (manual entries and automatic postings alike)
+        else if (await _repo.FindClosedPeriodAsync(companyId, input.Date) is FiscalPeriod closed)
+            errors.Add(closed.ClosedMessage(input.Date));
         if (reference.Length == 0) errors.Add("Reference is required.");
         else if (reference.Length > 50) errors.Add("Reference can have at most 50 characters.");
         if (description.Length > 500) errors.Add("Description can have at most 500 characters.");

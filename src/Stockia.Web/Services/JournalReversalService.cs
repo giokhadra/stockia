@@ -40,6 +40,9 @@ public class JournalReversalService
             return ReversalResult.Fail("A reversal cannot be reversed. Post a new entry instead.");
         if (await FindReversalIdAsync(companyId, entryId) is not null)
             return ReversalResult.Fail("This entry has already been reversed.");
+        // SR-5: the reversal is a new entry, so its own date must be in an open period
+        if (await _db.ClosedPeriodOnAsync(companyId, date) is FiscalPeriod closed)
+            return ReversalResult.Fail(closed.ClosedMessage(date));
 
         var reference = "REV-" + original.Reference;
         if (reference.Length > 50) reference = reference[..50];

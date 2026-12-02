@@ -5,7 +5,15 @@ using Stockia.Web.Security;
 
 namespace Stockia.Web.Services;
 
-/// <summary>SR-18: create companies, each with its own books, base currency and fiscal periods.</summary>
+/// <summary>SR-5: the answer to closing or reopening a period. Error is null when it succeeded.</summary>
+public record PeriodChangeResult(bool Succeeded, FiscalPeriod? Period, string? Error)
+{
+    public static PeriodChangeResult Ok(FiscalPeriod period) => new(true, period, null);
+    public static PeriodChangeResult Fail(string error) => new(false, null, error);
+}
+
+/// <summary>SR-18: create companies, each with its own books, base currency and fiscal periods.
+/// SR-5 / UC-13: close a period and reopen it with a reason.</summary>
 public class CompanyService
 {
     public static readonly string[] Currencies = { "LBP", "USD", "EUR" };
@@ -28,6 +36,12 @@ public class CompanyService
     public Task<List<Company>> ListForUserAsync(int userId) =>
         _db.Assignments.Where(a => a.UserId == userId).Select(a => a.Company!)
             .OrderBy(c => c.Name).ToListAsync();
+
+    /// <summary>SR-5: only these roles close or reopen a period.</summary>
+    public static readonly string[] PeriodClosers = { CompanyRoles.Administrator, CompanyRoles.ChiefAccountant };
+
+    /// <summary>SR-5: a reopening reason is written to the audit log (Details holds 400 characters).</summary>
+    public const int ReasonMaxLength = 300;
 
     public ValueTask<Company?> FindAsync(int id) => _db.Companies.FindAsync(id);
 
@@ -81,4 +95,66 @@ public class CompanyService
         await _db.SaveChangesAsync();
         return (company, null);
     }
+
+    /// <summary>SR-5: the closed period of the company that contains <paramref name="date"/>, or null.</summary>
+    public Task<FiscalPeriod?> ClosedPeriodOnAsync(int companyId, DateTime date) =>
+        _db.ClosedPeriodOnAsync(companyId, date);
+
+    /// <summary>SR-5 / UC-13: closes one period of the company, so nothing dated in it can be posted any more.
+    /// Only an Administrator or a Chief accountant of this company may do it; it is written to the audit log.</summary>
+    public async Task<PeriodChangeResult> CloseAsync(int companyId, int userId, int periodId)
+    {
+        var (period, error) = await FindForChangeAsync(companyId, userId, periodId);
+        if (period is null) return PeriodChangeResult.Fail(error!);
+        if (period.IsClosed) return PeriodChangeResult.Fail($"{period.Label} is already closed.");
+
+        period.Status = FiscalPeriod.Closed;
+        AddAudit(companyId, userId, AuditActions.PeriodClosed, $"Closed {period.Label}");
+        await _db.SaveChangesAsync();   // the status and its audit line are saved together
+        return PeriodChangeResult.Ok(period);
+    }
+
+    /// <summary>SR-5 / UC-13: reopens a closed period. A reason is required and is written to the audit log
+    /// with who reopened it and when.</summary>
+    public async Task<PeriodChangeResult> ReopenAsync(int companyId, int userId, int periodId, string? reason)
+    {
+        var (period, error) = await FindForChangeAsync(companyId, userId, periodId);
+        if (period is null) return PeriodChangeResult.Fail(error!);
+        if (!period.IsClosed) return PeriodChangeResult.Fail($"{period.Label} is not closed.");
+
+        var why = reason?.Trim() ?? "";
+        if (why.Length == 0)
+            return PeriodChangeResult.Fail($"Give the reason for reopening {period.Label}.");
+        if (why.Length > ReasonMaxLength)
+            return PeriodChangeResult.Fail($"The reason can have at most {ReasonMaxLength} characters.");
+
+        period.Status = FiscalPeriod.Open;
+        AddAudit(companyId, userId, AuditActions.PeriodReopened, $"Reopened {period.Label}. Reason: {why}");
+        await _db.SaveChangesAsync();
+        return PeriodChangeResult.Ok(period);
+    }
+
+    /// <summary>The period, when it belongs to the company (SR-33) and the user's role there may close it.</summary>
+    private async Task<(FiscalPeriod? Period, string? Error)> FindForChangeAsync(int companyId, int userId, int periodId)
+    {
+        var role = await (from a in _db.Assignments
+                          join r in _db.Roles on a.RoleId equals r.Id
+                          where a.UserId == userId && a.CompanyId == companyId
+                          select r.Name).FirstOrDefaultAsync();
+        if (role is null || !PeriodClosers.Contains(role))
+            return (null, "Only an administrator or the chief accountant can close or reopen a period.");
+
+        var period = await _db.FiscalPeriods.FirstOrDefaultAsync(p => p.CompanyId == companyId && p.Id == periodId);
+        return period is null ? (null, "Fiscal period not found.") : (period, null);
+    }
+
+    private void AddAudit(int companyId, int userId, string action, string details) =>
+        _db.AuditLogs.Add(new AuditLog
+        {
+            CompanyId = companyId,
+            UserId = userId,
+            LogTime = _clock.GetUtcNow().UtcDateTime,
+            Action = action,
+            Details = details.Length > 400 ? details[..400] : details
+        });
 }

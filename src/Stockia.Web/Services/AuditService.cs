@@ -11,9 +11,11 @@ public static class AuditActions
     public const string EntryReversed = "entry reversed";
     public const string ReversalPosted = "reversal posted";
     public const string EntryPostedAutomatically = "entry posted automatically";   // SR-4
-        public const string SaleAwaitingApproval = "sale beyond stock awaiting approval";   // SR-15, UC-9
+    public const string SaleAwaitingApproval = "sale beyond stock awaiting approval";   // SR-15, UC-9
     public const string SaleApproved = "sale beyond stock approved";
     public const string SaleRejected = "sale beyond stock rejected";
+    public const string PeriodClosed = "period closed";       // SR-5, UC-13
+    public const string PeriodReopened = "period reopened";   // SR-5: always with its reason
 }
 
 /// <summary>SR-6: records and reads the audit trail of one company. Every method takes the companyId
