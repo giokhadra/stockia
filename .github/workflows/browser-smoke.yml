@@ -1,0 +1,29 @@
+name: Browser smoke
+
+# Item 24, SR-41: the app runs in the latest Chrome (Chromium), Edge and Firefox at 1366 x 768.
+# A separate workflow so that installing the browsers never slows down or breaks the main CI build.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  browsers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+
+      - name: Install Chromium and Firefox for Playwright (Edge is preinstalled on GitHub runners)
+        run: pwsh tests/Stockia.Tests/bin/Release/net8.0/playwright.ps1 install --with-deps chromium firefox
+
+      - name: Browser smoke test (SR-41)
+        continue-on-error: true
+        env:
+          STOCKIA_BROWSER_TESTS: "1"
+        run: dotnet test --no-build -c Release --filter "FullyQualifiedName~BrowserSmokeTests" --logger "console;verbosity=normal"

@@ -11,6 +11,8 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.11" />
+    <!-- SR-41: browser smoke test in Chromium, Firefox and Edge (runs only when STOCKIA_BROWSER_TESTS is set) -->
+    <PackageReference Include="Microsoft.Playwright" Version="1.49.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Stockia.Web\Stockia.Web.csproj" />
