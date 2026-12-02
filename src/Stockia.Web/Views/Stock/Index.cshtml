@@ -1,0 +1,64 @@
+@using System.Globalization
+@using Stockia.Web.Services
+@model Stockia.Web.Controllers.StockPageViewModel
+@{
+    ViewData["Title"] = "Stock";
+    var inv = CultureInfo.InvariantCulture;
+}
+<div class="page">
+    <p>
+        <a asp-controller="Home" asp-action="Index">Home</a> |
+        <a asp-controller="Items" asp-action="Index">Items</a> |
+        <a asp-controller="Warehouses" asp-action="Index">Warehouses</a>
+    </p>
+    <h1>Stock</h1>
+    <p class="empty-text">Quantity on hand and its value at weighted average cost, per warehouse. A purchase or a sale
+        shows here as soon as it is saved.</p>
+
+    <form method="get" asp-action="Index" class="card-form">
+        <label>Warehouse
+            <select name="warehouseId" asp-items="Model.WarehouseChoices"></select>
+        </label>
+        <div class="form-actions"><button type="submit">Show</button></div>
+    </form>
+
+    @if (Model.Levels.Count == 0)
+    {
+        <p class="empty-text" id="no-stock">Nothing in stock.</p>
+    }
+    else
+    {
+        foreach (var warehouse in Model.Levels.GroupBy(l => new { l.WarehouseId, l.Warehouse }))
+        {
+            <h2>@warehouse.Key.Warehouse</h2>
+            <table class="data-table" id="warehouse-@warehouse.Key.WarehouseId">
+                <thead>
+                    <tr><th>Code</th><th>Item</th><th>Unit</th><th>Quantity</th><th>Average cost</th><th>Value</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var l in warehouse)
+                {
+                    <tr class="stock-line">
+                        <td>@l.ItemCode</td>
+                        <td>@l.Item</td>
+                        <td>@l.Unit</td>
+                        <td id="qty-@l.WarehouseId-@l.ItemId">@l.Quantity.ToString("N2", inv)</td>
+                        <td id="avg-@l.WarehouseId-@l.ItemId">@l.AverageCost.ToString("N2", inv)</td>
+                        <td id="value-@l.WarehouseId-@l.ItemId">@l.Value.ToString("N2", inv)</td>
+                    </tr>
+                }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="5">Total @warehouse.Key.Warehouse</th>
+                        <th id="total-@warehouse.Key.WarehouseId">@StockService.TotalValue(warehouse).ToString("N2", inv)</th>
+                    </tr>
+                </tfoot>
+            </table>
+        }
+        if (Model.WarehouseId is null)
+        {
+            <p><strong>Total stock value: <span id="total-all">@StockService.TotalValue(Model.Levels).ToString("N2", inv)</span></strong></p>
+        }
+    }
+</div>
