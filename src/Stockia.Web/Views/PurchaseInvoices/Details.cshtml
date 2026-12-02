@@ -1,5 +1,9 @@
 @model Stockia.Web.Domain.PurchaseInvoice
-@{ ViewData["Title"] = "Purchase invoice " + Model.Number; }
+@{
+    ViewData["Title"] = "Purchase invoice " + Model.Number;
+    var due = ViewData["Due"] as Stockia.Web.Services.AmountDue;
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
 <div class="page">
     <h1>Purchase invoice @Model.Number</h1>
     <p>Supplier: @Model.Partner?.Name &middot; Date: @Model.Date.ToString("yyyy-MM-dd") &middot; Due: @Model.DueDate.ToString("yyyy-MM-dd") &middot; Currency: @Model.Currency</p>
@@ -26,5 +30,17 @@
             <tr><td colspan="3"></td><td>@Model.Subtotal.ToString("N2")</td><td></td><td>@Model.VatTotal.ToString("N2")</td><td><strong>@Model.Total.ToString("N2")</strong></td></tr>
         </tfoot>
     </table>
+
+    @if (due is not null)
+    {
+        <dl class="facts" id="payment-status">
+            <dt>Paid</dt><dd id="amount-paid">@due.Paid.ToString("N2", inv) @Model.Currency</dd>
+            <dt>Amount due</dt><dd id="amount-due"><strong>@due.Open.ToString("N2", inv) @Model.Currency</strong></dd>
+        </dl>
+        if (due.Open > 0m)
+        {
+            <p><a asp-controller="Payments" asp-action="New" asp-route-supplierId="@Model.PartnerId">Pay this supplier</a></p>
+        }
+    }
     <p><a asp-action="Index">Back to purchase invoices</a></p>
 </div>

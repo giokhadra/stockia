@@ -26,6 +26,7 @@ public class StockiaDbContext : DbContext
     public DbSet<SalesInvoice> SalesInvoices => Set<SalesInvoice>();
     public DbSet<Settlement> Settlements => Set<Settlement>();
     public DbSet<CustomerReceipt> CustomerReceipts => Set<CustomerReceipt>();
+    public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();   // SR-8
     public DbSet<SettlementAllocation> SettlementAllocations => Set<SettlementAllocation>();
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
         public DbSet<StockMovement> StockMovements => Set<StockMovement>();
@@ -181,7 +182,7 @@ public class StockiaDbContext : DbContext
         b.Entity<Settlement>(e =>
         {
             e.ToTable("Settlement");
-            e.HasDiscriminator<string>("Kind").HasValue<CustomerReceipt>("Receipt");
+            e.HasDiscriminator<string>("Kind").HasValue<CustomerReceipt>("Receipt").HasValue<SupplierPayment>("Payment");
             e.Property("Kind").HasMaxLength(20);
             e.HasIndex("CompanyId", "Kind", nameof(Settlement.Number)).IsUnique();
             e.Property(s => s.Number).HasMaxLength(50).IsRequired();

@@ -1,0 +1,36 @@
+@model Stockia.Web.Domain.SupplierPayment
+@using System.Globalization
+@{
+    ViewData["Title"] = "Payment " + Model.Number;
+    var inv = CultureInfo.InvariantCulture;
+    var due = ViewData["Due"] as Dictionary<int, Stockia.Web.Services.AmountDue> ?? new();
+}
+<div class="page">
+    <h1>Supplier payment @Model.Number</h1>
+    <p><a asp-action="Index">Supplier payments</a> | <a asp-action="New" asp-route-supplierId="@Model.PartnerId">New payment to this supplier</a></p>
+
+    <dl class="facts">
+        <dt>Supplier</dt><dd>@Model.Partner?.Name</dd>
+        <dt>Date</dt><dd>@Model.Date.ToString("yyyy-MM-dd", inv)</dd>
+        <dt>Paid from</dt><dd>@Model.Method</dd>
+        <dt>Amount</dt><dd id="payment-amount">@Model.Amount.ToString("N2", inv) @Model.Currency</dd>
+        @if (!string.IsNullOrEmpty(Model.Description)) { <dt>Description</dt><dd>@Model.Description</dd> }
+    </dl>
+
+    <h2>Invoices paid</h2>
+    <table class="data-table">
+        <thead><tr><th>Invoice</th><th>Invoice total</th><th>Paid by this payment</th><th>Amount still due</th></tr></thead>
+        <tbody>
+        @foreach (var a in Model.Allocations)
+        {
+            <tr>
+                <td><a asp-controller="PurchaseInvoices" asp-action="Details" asp-route-id="@a.InvoiceId">@a.Invoice?.Number</a></td>
+                <td>@a.Invoice?.Total.ToString("N2", inv) @a.Invoice?.Currency</td>
+                <td>@a.Amount.ToString("N2", inv)</td>
+                <td id="still-due-@a.InvoiceId">@(due.GetValueOrDefault(a.InvoiceId)?.Open.ToString("N2", inv))</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    <p class="empty-text">The journal entry (Dr 401 payable, Cr @(Model.Method == "Cash" ? "531 cash" : "512 bank")) was posted automatically.</p>
+</div>
