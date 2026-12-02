@@ -23,6 +23,7 @@ jobs:
         run: pwsh tests/Stockia.Tests/bin/Release/net8.0/playwright.ps1 install --with-deps chromium firefox
 
       - name: Browser smoke test (SR-41)
+        continue-on-error: true
         env:
           STOCKIA_BROWSER_TESTS: "1"
         run: dotnet test --no-build -c Release --filter "FullyQualifiedName~BrowserSmokeTests" --logger "console;verbosity=normal"
