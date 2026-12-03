@@ -278,7 +278,7 @@ public class SalesInvoiceService
         if (invoice.Status != InvoiceStatuses.PendingApproval) return (null, $"Sales invoice {invoice.Number} is not waiting for approval.");
 
         var role = await _db.Assignments.Where(a => a.CompanyId == companyId && a.UserId == userId)
-            .Select(a => a.Role!.Name).FirstOrDefaultAsync();
+            .Select(a => a.Role!.BasedOn ?? a.Role!.Name).FirstOrDefaultAsync();   // an added role has its base role's rights
         if (role is not (CompanyRoles.ChiefAccountant or CompanyRoles.Administrator))
             return (null, "Only a chief accountant or an administrator can approve or reject a sale beyond stock.");
         return (invoice, null);

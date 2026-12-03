@@ -1,27 +1,63 @@
-@{ ViewData["Title"] = "Home"; }
-<main class="login-wrap">
-  <section class="login-card">
-    <h1 class="brand">Stockia</h1>
+@using Stockia.Web.Security
+@using Stockia.Web.Services
+@inject CompanyAccessService Access
+@{
+    ViewData["Title"] = "Home";
+    // the Administration group is for administrators of the chosen company only (the pages check it again)
+    var isAdmin = User.GetUserId() is int uid
+        && await Access.CheckAsync(uid, User.GetCompanyId(), new[] { CompanyRoles.Administrator }) == CompanyAccessResult.Allowed;
+}
+<main class="page">
+  <div class="home-head">
+    <h1>Stockia</h1>
     <p id="welcome">Welcome, @User.Identity?.Name</p>
-    <nav class="link-list">
+  </div>
+
+  <div class="home-grid">
+    <section class="home-group">
+      <h2>Accounting</h2>
       <a asp-controller="Accounts" asp-action="Index">Chart of accounts</a>
       <a asp-controller="Journal" asp-action="New">New journal entry</a>
       <a asp-controller="Ledger" asp-action="Index">Ledgers</a>
       <a asp-controller="ExchangeRates" asp-action="Index">Exchange rates</a>
-      <a asp-controller="Items" asp-action="Index">Items</a>
-      <a asp-controller="Warehouses" asp-action="Index">Warehouses</a>
-     <a asp-controller="Suppliers" asp-action="Index">Suppliers</a>
+      <a asp-controller="Company" asp-action="Periods">Fiscal periods</a>
+    </section>
+
+    <section class="home-group">
+      <h2>Purchases</h2>
+      <a asp-controller="Suppliers" asp-action="Index">Suppliers</a>
       <a asp-controller="PurchaseInvoices" asp-action="Index">Purchase invoices</a>
       <a asp-controller="Payments" asp-action="Index">Supplier payments</a>
+    </section>
+
+    <section class="home-group">
+      <h2>Sales</h2>
       <a asp-controller="Customers" asp-action="Index">Customers</a>
       <a asp-controller="SalesInvoices" asp-action="Index">Sales invoices</a>
       <a asp-controller="Receipts" asp-action="Index">Customer receipts</a>
-            <a asp-controller="Reports" asp-action="Index">Financial statements</a>
+    </section>
+
+    <section class="home-group">
+      <h2>Stock</h2>
+      <a asp-controller="Items" asp-action="Index">Items</a>
+      <a asp-controller="Warehouses" asp-action="Index">Warehouses</a>
+      <a asp-controller="Stock" asp-action="Index">Stock</a>
+    </section>
+
+    <section class="home-group">
+      <h2>Reports</h2>
+      <a asp-controller="Reports" asp-action="Index">Financial statements</a>
       <a asp-controller="Audit" asp-action="Index">Audit log</a>
-    </nav>
-    <a class="btn-link" asp-controller="Account" asp-action="ChooseCompany">Switch company</a>
-    <form method="post" asp-controller="Account" asp-action="Logout">
-      <button type="submit">Sign out</button>
-    </form>
-  </section>
+    </section>
+
+    @if (isAdmin)
+    {
+      <section class="home-group" id="administration">
+        <h2>Administration</h2>
+        <a asp-controller="User" asp-action="Index">Users and roles</a>
+        <a asp-controller="Company" asp-action="Index">Companies</a>
+        <a asp-controller="Company" asp-action="Create">Create a company</a>
+      </section>
+    }
+  </div>
 </main>

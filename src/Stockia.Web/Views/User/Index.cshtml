@@ -1,36 +1,105 @@
 @model Stockia.Web.Controllers.UsersPageViewModel
-@{ ViewData["Title"] = "Users and roles"; }
+@using Stockia.Web.Security
+@{
+    ViewData["Title"] = "Users and roles";
+    var companies = new SelectList(Model.Companies, "Id", "Name", Model.CompanyId);
+    var roles = Model.Roles.Select(r => new SelectListItem(
+        r.Role.IsBuiltIn ? r.Role.Name : $"{r.Role.Name} (as {r.Role.BasedOn})", r.Role.Id.ToString(), r.Role.Id == Model.RoleId)).ToList();
+    void Errors(string section)
+    {
+        if (Model.Section == section && Model.Errors.Count > 0)
+        {
+            <div class="error" role="alert"><ul>@foreach (var e in Model.Errors) { <li>@e</li> }</ul></div>
+        }
+    }
+}
 <div class="page">
+    <p><a asp-controller="Home" asp-action="Index">Home</a> | <a asp-controller="Company" asp-action="Index">Companies</a></p>
     <h1>Users and roles</h1>
+    <p class="empty-text">Only administrators see this page. You can add people to the companies you administer:
+        @string.Join(", ", Model.Companies.Select(c => c.Name)).</p>
 
-    <form class="card-form" asp-action="Assign" method="post">
-        @if (Model.Error is not null) { <p class="error-text">@Model.Error</p> }
-        <label>User
-            <select asp-for="UserId" asp-items="@(new SelectList(Model.Users, "Id", "DisplayName"))"></select>
-        </label>
-        <label>Company
-            <select asp-for="CompanyId" asp-items="@(new SelectList(Model.Companies, "Id", "Name"))"></select>
-        </label>
-        <label>Role
-            <select asp-for="RoleId" asp-items="@(new SelectList(Model.Roles, "Id", "Name"))"></select>
-        </label>
-        <div class="form-actions"><button type="submit">Assign</button></div>
+    @if (Model.Saved is not null)
+    {
+        <p class="success" id="saved">@Model.Saved</p>
+    }
+
+    <h2 id="new-user">New account</h2>
+    <form class="card-form" asp-action="CreateUser" method="post">
+        @{ Errors("user"); }
+        <label>Username <input name="Username" value="@Model.Username" maxlength="50" autocomplete="off" required /></label>
+        <label>Full name <input name="DisplayName" value="@Model.DisplayName" maxlength="150" required /></label>
+        <label>Password <input name="Password" type="password" autocomplete="new-password" required /></label>
+        <label>Repeat the password <input name="ConfirmPassword" type="password" autocomplete="new-password" required /></label>
+        <p class="empty-text">At least @Stockia.Web.Services.UserAdminService.PasswordMinLength characters, with a letter and a digit.</p>
+        <label>Company <select name="CompanyId" asp-items="companies"></select></label>
+        <label>Role <select name="RoleId" asp-items="roles"></select></label>
+        <div class="form-actions"><button type="submit">Create account</button></div>
     </form>
 
+    <h2 id="new-role">New role</h2>
+    <p class="empty-text">A new role has the same rights as one of the four built-in roles. For example, a Cashier
+        can have the rights of an Accountant, and an External auditor those of a Viewer.</p>
+    <form class="card-form" asp-action="CreateRole" method="post">
+        @{ Errors("role"); }
+        <label>Name <input name="RoleName" value="@Model.RoleName" maxlength="30" required /></label>
+        <label>Same rights as
+            <select name="BasedOn">
+                @foreach (var r in CompanyRoles.BuiltIn)
+                {
+                    <option value="@r" selected="@(r == Model.BasedOn)">@r</option>
+                }
+            </select>
+        </label>
+        <div class="form-actions"><button type="submit">Add role</button></div>
+    </form>
+
+    <h2 id="assign">Give someone a role</h2>
+    <p class="empty-text">Adds a person to another of your companies, or changes the role they have there.</p>
+    <form class="card-form" asp-action="Assign" method="post">
+        @{ Errors("assign"); }
+        <label>Person <select name="UserId" asp-items="@(new SelectList(Model.Users, "Id", "DisplayName", Model.UserId))"></select></label>
+        <label>Company <select name="CompanyId" asp-items="companies"></select></label>
+        <label>Role <select name="RoleId" asp-items="roles"></select></label>
+        <div class="form-actions"><button type="submit">Save role</button></div>
+    </form>
+
+    <h2>People</h2>
     @if (Model.Assignments.Count == 0)
     {
-        <p class="empty-text">No assignments yet.</p>
+        <p class="empty-text">Nobody has a role in your companies yet.</p>
     }
     else
     {
-        <table class="data-table">
-            <thead><tr><th>User</th><th>Company</th><th>Role</th><th>Since</th></tr></thead>
+        <table class="data-table" id="people">
+            <thead><tr><th>Name</th><th>Username</th><th>Company</th><th>Role</th><th>Since</th></tr></thead>
             <tbody>
             @foreach (var a in Model.Assignments)
             {
-                <tr><td>@a.User?.DisplayName</td><td>@a.Company?.Name</td><td>@a.Role?.Name</td><td>@a.Since</td></tr>
+                <tr>
+                    <td>@a.User?.DisplayName</td><td>@a.User?.Username</td><td>@a.Company?.Name</td>
+                    <td>@(a.Role?.Name)@(a.Role is { IsBuiltIn: false } ? $" (as {a.Role.BasedOn})" : "")</td>
+                    <td>@a.Since.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)</td>
+                </tr>
             }
             </tbody>
         </table>
     }
+
+    <h2>Roles</h2>
+    <table class="data-table" id="roles">
+        <thead><tr><th>Role</th><th>Rights</th><th>People</th></tr></thead>
+        <tbody>
+        @foreach (var r in Model.Roles)
+        {
+            <tr>
+                <td>@r.Role.Name</td>
+                <td>@(r.Role.IsBuiltIn ? "Built-in" : "Same as " + r.Role.BasedOn)</td>
+                <td>@r.People</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+
+    <p><a asp-controller="Company" asp-action="Create">Create a company</a> (you become its administrator)</p>
 </div>

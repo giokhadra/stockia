@@ -17,6 +17,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IUserRepository, EfUserRepository>();
 builder.Services.AddScoped<CompanyService>();
 builder.Services.AddScoped<AssignmentService>();
+builder.Services.AddScoped<UserAdminService>();   // administrators create accounts and add roles
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<IJournalRepository, EfJournalRepository>();
 builder.Services.AddScoped<ExchangeRateService>();
