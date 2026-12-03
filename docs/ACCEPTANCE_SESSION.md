@@ -3,6 +3,14 @@
 **Requirement (BRD SR-36, Must):** a new accountant shall use the core functions with minimal training.
 **Measure:** after a one-hour demo, at least **90%** of test users record an invoice and a payment **unaided**.
 
+## Result (3 December 2026)
+
+**SR-36 accepted by Team ARCS on review.** Team ARCS reviewed the one-hour demo and this session sheet and accepted
+SR-36. The timed unaided task of Part C (90% of test users) was **not run**, so no success rate was measured; the
+requirement is closed on the client's acceptance, and the missing measure is listed in the known defects.
+
+---
+
 This sheet is for the session with our client, Team ARCS. It holds:
 
 - **Part A**: how to prepare the room and the product (15 minutes before).
