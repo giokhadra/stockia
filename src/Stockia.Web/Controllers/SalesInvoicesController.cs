@@ -65,12 +65,53 @@ public class SalesInvoicesController : Controller
         return View(await _sales.ListAsync(companyId));
     }
 
-    [HttpGet]
+        [HttpGet]
     public async Task<IActionResult> Details(int id)
     {
         if (User.GetCompanyId() is not int companyId) return Forbid();
+        return await DetailsPage(companyId, id, null);
+    }
+
+    // ---- item 17.2: sales beyond stock (SR-15 / UC-9) ----
+
+    /// <summary>The sales waiting for a decision. Only a chief accountant or an administrator decides.</summary>
+    [HttpGet]
+    [RequireCompanyRole(CompanyRoles.Administrator, CompanyRoles.ChiefAccountant)]
+    public async Task<IActionResult> Approvals()
+    {
+        if (User.GetCompanyId() is not int companyId) return Forbid();
+        return View(await _sales.ListAwaitingApprovalAsync(companyId));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequireCompanyRole(CompanyRoles.Administrator, CompanyRoles.ChiefAccountant)]
+    public Task<IActionResult> Approve(int id) =>
+        Decide(id, (companyId, userId) => _sales.ApproveAsync(companyId, userId, id));
+
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequireCompanyRole(CompanyRoles.Administrator, CompanyRoles.ChiefAccountant)]
+    public Task<IActionResult> Reject(int id) =>
+        Decide(id, (companyId, userId) => _sales.RejectAsync(companyId, userId, id));
+
+    private async Task<IActionResult> Decide(int id,
+        Func<int, int, Task<(SalesInvoice? Invoice, IReadOnlyList<string> Errors)>> decision)
+    {
+        if (User.GetCompanyId() is not int companyId || User.GetUserId() is not int userId) return Forbid();
+        var (invoice, errors) = await decision(companyId, userId);
+        if (invoice is not null) return RedirectToAction(nameof(Details), new { id = invoice.Id });
+        if (errors.Contains("Sales invoice not found.")) return NotFound();   // another company's invoice (SR-33)
+        return await DetailsPage(companyId, id, string.Join(" ", errors));
+    }
+
+    private async Task<IActionResult> DetailsPage(int companyId, int id, string? decisionError)
+    {
         var invoice = await _sales.FindAsync(companyId, id);
-        return invoice is null ? NotFound() : View(invoice);
+        if (invoice is null) return NotFound();
+        ViewData["Shortages"] = invoice.Status == InvoiceStatuses.PendingApproval
+            ? await _sales.ShortagesOfAsync(companyId, id)
+            : new List<StockShortage>();
+        ViewData["DecisionError"] = decisionError;
+        return View("Details", invoice);
     }
 
     [HttpGet]

@@ -1,6 +1,16 @@
 @model Stockia.Web.Domain.SalesInvoice
 @using Stockia.Web.Domain
-@{ ViewData["Title"] = "Sales invoice " + Model.Number; }
+@using Stockia.Web.Security
+@using Stockia.Web.Services
+@inject CompanyAccessService Access
+@{
+    ViewData["Title"] = "Sales invoice " + Model.Number;
+    var shortages = ViewData["Shortages"] as List<StockShortage> ?? new List<StockShortage>();
+    var decisionError = ViewData["DecisionError"] as string;
+    // item 17.2 (UC-9): only a chief accountant or an administrator sees the buttons (the actions check it again)
+    var mayDecide = Model.Status == InvoiceStatuses.PendingApproval && User.GetUserId() is int uid
+        && await Access.CheckAsync(uid, User.GetCompanyId(), new[] { CompanyRoles.Administrator, CompanyRoles.ChiefAccountant }) == CompanyAccessResult.Allowed;
+}
 <div class="page">
     <h1>Sales invoice @Model.Number</h1>
     <p>Customer: @Model.Partner?.Name &middot; Date: @Model.Date.ToString("yyyy-MM-dd") &middot; Due: @Model.DueDate.ToString("yyyy-MM-dd") &middot; Currency: @Model.Currency</p>
@@ -17,6 +27,35 @@
             <strong>@Model.Status</strong>
         }
     </p>
+
+    @if (shortages.Count > 0)
+    {
+        <p class="error-text" id="stock-warning">This sale is beyond the stock of @(Model.Warehouse?.Name ?? "the warehouse"):</p>
+        <table class="data-table" id="shortages">
+            <thead><tr><th>Item</th><th>Sold</th><th>In stock</th><th>Short by</th></tr></thead>
+            <tbody>
+            @foreach (var s in shortages)
+            {
+                <tr><td>@s.Item</td><td>@s.Wanted.ToString("N2")</td><td>@s.Available.ToString("N2")</td><td>@((s.Wanted - s.Available).ToString("N2"))</td></tr>
+            }
+            </tbody>
+        </table>
+    }
+    @if (decisionError is not null) { <p class="error-text" id="decision-error">@decisionError</p> }
+    @if (mayDecide)
+    {
+        <p>Approve to post it as entered (the stock goes below zero), or reject it (nothing is posted and nothing moves).</p>
+        <form asp-action="Approve" asp-route-id="@Model.Id" method="post" style="display:inline">
+            <button type="submit" id="approve-sale">Approve the sale</button>
+        </form>
+        <form asp-action="Reject" asp-route-id="@Model.Id" method="post" style="display:inline">
+            <button type="submit" id="reject-sale" class="inline-btn">Reject</button>
+        </form>
+    }
+    @if (Model.DecidedAt is DateTime decided)
+    {
+        <p id="decided">@(Model.Status == InvoiceStatuses.Rejected ? "Rejected" : "Approved") on @decided.ToString("yyyy-MM-dd HH:mm") (UTC).</p>
+    }
 
     <table class="data-table">
         <thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Net</th><th>VAT %</th><th>VAT</th><th>Line total</th></tr></thead>
