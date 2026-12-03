@@ -4,9 +4,27 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>@ViewData["Title"] - Stockia</title>
-  <link rel="stylesheet" href="~/css/site.css" />
+  <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
+  @if (User.Identity?.IsAuthenticated == true)
+  {
+    <header class="topbar">
+      <a class="topbar-brand" asp-controller="Home" asp-action="Index">Stockia</a>
+      <nav class="topbar-nav" aria-label="Page navigation">
+        <button type="button" class="btn btn-ghost" id="nav-back" onclick="history.back()" title="Go back to the previous page">Back</button>
+        <a class="btn btn-ghost" id="nav-home" asp-controller="Home" asp-action="Index">Home</a>
+      </nav>
+      <div class="topbar-user">
+        <span class="topbar-name">Signed in as <strong>@User.Identity?.Name</strong></span>
+        <a class="btn btn-ghost" asp-controller="Account" asp-action="ChooseCompany">Switch company</a>
+        <form method="post" asp-controller="Account" asp-action="Logout" class="topbar-logout">
+          <button type="submit" class="btn btn-dark" id="nav-logout">Sign out</button>
+        </form>
+      </div>
+    </header>
+  }
   @RenderBody()
+  <footer class="footer">Stockia, accounting and stock for your company</footer>
 </body>
 </html>
