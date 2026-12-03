@@ -4,6 +4,11 @@
 <div class="page">
     <h1>Sales invoices</h1>
     <p><a asp-controller="Home" asp-action="Index">Home</a> | <a asp-action="New">New sales invoice</a> | <a asp-controller="Customers" asp-action="Index">Customers</a></p>
+        @{ var waiting = Model.Count(i => i.Status == InvoiceStatuses.PendingApproval); }
+    @if (waiting > 0)
+    {
+        <p id="waiting-count"><a asp-action="Approvals">@waiting sale(s) beyond stock waiting for approval</a> (chief accountant or administrator)</p>
+    }
 
     @if (Model.Count == 0)
     {
