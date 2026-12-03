@@ -62,6 +62,7 @@ public class StockiaDbContext : DbContext
             e.ToTable("Role");
             e.HasIndex(r => r.Name).IsUnique();
             e.Property(r => r.Name).HasMaxLength(30).IsRequired();
+            e.Property(r => r.BasedOn).HasMaxLength(30);          // null for the four built-in roles
         });
 
         b.Entity<Assignment>(e =>

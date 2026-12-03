@@ -140,7 +140,7 @@ public class CompanyService
         var role = await (from a in _db.Assignments
                           join r in _db.Roles on a.RoleId equals r.Id
                           where a.UserId == userId && a.CompanyId == companyId
-                          select r.Name).FirstOrDefaultAsync();
+                          select r.BasedOn ?? r.Name).FirstOrDefaultAsync();   // an added role has its base role's rights
         if (role is null || !PeriodClosers.Contains(role))
             return (null, "Only an administrator or the chief accountant can close or reopen a period.");
 
